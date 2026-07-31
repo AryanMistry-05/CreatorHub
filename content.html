@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Content Tools — CreatorHub</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+</head>
+<body class="inner-page">
+
+<div class="noise-overlay"></div>
+<div class="floating-orb orb1" style="--c: #ffb830;"></div>
+<div class="floating-orb orb3" style="--c: #ff4d6d;"></div>
+
+<div class="inner-container">
+
+    <a href="index.html" class="back-btn">← Back</a>
+
+    <div class="page-header">
+        <div class="page-tag">CONTENT TOOLS</div>
+        <h1 class="page-title">Generate<br><span class="accent-stroke">Content</span></h1>
+        <p class="page-desc">One idea in. Fire caption, hooks, and hashtags out.</p>
+    </div>
+
+    <div class="form-card">
+        <div class="input-group">
+            <label>Post Idea</label>
+            <input id="postIdea" type="text" placeholder="e.g. Gym selfie after PR, Tokyo travel vlog, morning routine...">
+        </div>
+
+        <div class="input-group">
+            <label>Upload Image <span class="label-optional">(optional)</span></label>
+            <div class="file-drop-zone" id="dropZone">
+                <input type="file" id="image" accept="image/*" onchange="handleFileChange(this)">
+                <span class="file-icon">🖼️</span>
+                <span class="file-label" id="fileLabel">Drop image or click to browse</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="action-buttons">
+        <button class="btn btn-primary btn-full" onclick="generatePost()">
+            <span class="btn-icon">🔥</span> Generate Caption + Hashtags
+        </button>
+    </div>
+
+    <!-- Result section — shown automatically when script.js writes to it -->
+    <div id="result" style="display:none;"></div>
+
+</div>
+
+<script src="script.js"></script>
+<script>
+    /* ── File input ── */
+    function handleFileChange(input) {
+        const label = document.getElementById('fileLabel');
+        label.textContent = (input.files && input.files[0]) ? input.files[0].name : 'Drop image or click to browse';
+    }
+
+    /* ── Drag and drop ── */
+    const dropZone = document.getElementById('dropZone');
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragging'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragging'));
+    dropZone.addEventListener('drop', e => {
+        e.preventDefault();
+        dropZone.classList.remove('dragging');
+        const file = e.dataTransfer.files[0];
+        if (file) {
+            document.getElementById('image').files = e.dataTransfer.files;
+            document.getElementById('fileLabel').textContent = file.name;
+        }
+    });
+
+    /* ── Ripple effect on every button ── */
+    document.querySelectorAll('.btn').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            const r = document.createElement('span');
+            r.className = 'ripple';
+            const rect = this.getBoundingClientRect();
+            const size = Math.max(rect.width, rect.height);
+            r.style.cssText = `width:${size}px;height:${size}px;left:${e.clientX-rect.left-size/2}px;top:${e.clientY-rect.top-size/2}px`;
+            this.appendChild(r);
+            setTimeout(() => r.remove(), 500);
+        });
+    });
+
+    const resultEl = document.getElementById('result');
+
+    /* ── Show orbital loading animation ── */
+    function showLoader() {
+        const messages = ['Reading your idea...', 'Generating fire content...', 'Adding hashtag magic...', 'Almost done...'];
+        let i = 0;
+        resultEl.style.display = 'block';
+        resultEl.className = '';
+        resultEl.innerHTML = `
+            <div class="ai-loader" id="loaderEl">
+                <div class="loader-orbital">
+                    <div class="ring ring1"></div>
+                    <div class="ring ring2"></div>
+                    <div class="ring ring3"></div>
+                    <div class="core"></div>
+                </div>
+                <div class="loader-dots">
+                    <span></span><span></span><span></span>
+                </div>
+                <div class="loader-text" id="loaderText">${messages[0]}</div>
+            </div>
+        `;
+        resultEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        window._loaderInterval = setInterval(() => {
+            i = (i + 1) % messages.length;
+            const t = document.getElementById('loaderText');
+            if (t) t.textContent = messages[i];
+        }, 1200);
+    }
+
+    /* ── Wrap and show output ── */
+    function wrapAndShow() {
+        const raw = resultEl.innerHTML.trim();
+        if (!raw || raw.includes('ai-loader')) return;
+        clearInterval(window._loaderInterval);
+
+        if (!resultEl.querySelector('.result-header')) {
+            const content = resultEl.innerHTML;
+            resultEl.className = 'result-box';
+            resultEl.innerHTML = `
+                <div class="result-header">
+                    <span class="result-label-tag">✦ AI Output</span>
+                    <button class="copy-btn" onclick="copyResult()">Copy 📋</button>
+                </div>
+                <div class="result-content-inner" id="resultInner"></div>
+            `;
+            const inner = document.getElementById('resultInner');
+            inner.classList.add('typing');
+            const text = stripHTML(content);
+            let idx = 0;
+            const type = () => {
+                if (idx <= text.length) {
+                    inner.textContent = text.slice(0, idx++);
+                    requestAnimationFrame(type);
+                } else {
+                    inner.classList.remove('typing');
+                }
+            };
+            type();
+        }
+
+        resultEl.style.display = 'block';
+        resultEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function stripHTML(html) {
+        const d = document.createElement('div');
+        d.innerHTML = html;
+        return d.innerText;
+    }
+
+    const observer = new MutationObserver(wrapAndShow);
+    observer.observe(resultEl, { childList: true, subtree: true, characterData: true });
+
+    /* ── Intercept button to show loader first ── */
+    document.querySelectorAll('.btn[onclick]').forEach(btn => {
+        const orig = btn.getAttribute('onclick');
+        btn.setAttribute('onclick', '');
+        btn.addEventListener('click', () => {
+            showLoader();
+            setTimeout(() => {
+                try { eval(orig); } catch(e) {}
+            }, 80);
+        });
+    });
+
+    function copyResult() {
+        const inner = document.getElementById('resultInner') || document.querySelector('.result-content-inner');
+        const text = inner ? inner.innerText : resultEl.innerText;
+        navigator.clipboard.writeText(text).then(() => {
+            const btn = document.querySelector('.copy-btn');
+            const orig = btn.textContent;
+            btn.textContent = 'Copied ✅';
+            btn.style.borderColor = 'rgba(0,229,160,0.4)';
+            btn.style.color = '#00e5a0';
+            setTimeout(() => {
+                btn.textContent = orig;
+                btn.style.borderColor = '';
+                btn.style.color = '';
+            }, 2000);
+        });
+    }
+</script>
+</body>
+</html>
