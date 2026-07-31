@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile Tools — CreatorHub</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+</head>
+<body class="inner-page">
+
+<div class="noise-overlay"></div>
+<div class="floating-orb orb1"></div>
+<div class="floating-orb orb2"></div>
+
+<div class="inner-container">
+
+    <a href="index.html" class="back-btn">← Back</a>
+
+    <div class="page-header">
+        <div class="page-tag">PROFILE TOOLS</div>
+        <h1 class="page-title">Level Up<br><span class="accent-stroke">Your Profile</span></h1>
+        <p class="page-desc">AI-powered tools to make your profile impossible to ignore.</p>
+    </div>
+
+    <div class="form-card">
+        <div class="input-group">
+            <label>Your Name</label>
+            <input id="name" type="text" placeholder="e.g. Alex, Priya, DJ Kira...">
+        </div>
+        <div class="input-group">
+            <label>Your Niche</label>
+            <input id="niche" type="text" placeholder="e.g. Fitness, Gaming, Fashion...">
+        </div>
+        <div class="input-group">
+            <label>Your Current Bio</label>
+            <textarea id="bio" placeholder="Paste your bio here and we'll tear it apart (nicely)..."></textarea>
+        </div>
+    </div>
+
+    <div class="action-buttons">
+        <button class="btn btn-primary" onclick="upgradeProfile()">
+            <span class="btn-icon">🚀</span> Upgrade Profile
+        </button>
+        <button class="btn btn-secondary" onclick="growthTips()">
+            <span class="btn-icon">📈</span> Growth Tips
+        </button>
+        <button class="btn btn-danger" onclick="roastProfile()">
+            <span class="btn-icon">😈</span> Roast Me
+        </button>
+    </div>
+
+    <!-- Result section — shown automatically when script.js writes to it -->
+    <div id="result" style="display:none;"></div>
+
+</div>
+
+<script src="script.js"></script>
+<script>
+    const resultEl = document.getElementById('result');
+
+    /* ── Ripple effect on every button ── */
+    document.querySelectorAll('.btn').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            const r = document.createElement('span');
+            r.className = 'ripple';
+            const rect = this.getBoundingClientRect();
+            const size = Math.max(rect.width, rect.height);
+            r.style.cssText = `width:${size}px;height:${size}px;left:${e.clientX-rect.left-size/2}px;top:${e.clientY-rect.top-size/2}px`;
+            this.appendChild(r);
+            setTimeout(() => r.remove(), 500);
+        });
+    });
+
+    /* ── Show orbital loading animation ── */
+    function showLoader() {
+        const messages = ['Thinking hard...', 'Cooking something fire...', 'AI brain loading...', 'Almost there...'];
+        let i = 0;
+        resultEl.style.display = 'block';
+        resultEl.className = '';
+        resultEl.innerHTML = `
+            <div class="ai-loader" id="loaderEl">
+                <div class="loader-orbital">
+                    <div class="ring ring1"></div>
+                    <div class="ring ring2"></div>
+                    <div class="ring ring3"></div>
+                    <div class="core"></div>
+                </div>
+                <div class="loader-dots">
+                    <span></span><span></span><span></span>
+                </div>
+                <div class="loader-text" id="loaderText">${messages[0]}</div>
+            </div>
+        `;
+        resultEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        window._loaderInterval = setInterval(() => {
+            i = (i + 1) % messages.length;
+            const t = document.getElementById('loaderText');
+            if (t) t.textContent = messages[i];
+        }, 1200);
+    }
+
+    /* ── Wrap and show the actual output ── */
+    function wrapAndShow() {
+        const raw = resultEl.innerHTML.trim();
+        if (!raw || raw.includes('ai-loader')) return;
+        clearInterval(window._loaderInterval);
+
+        if (!resultEl.querySelector('.result-header')) {
+            const content = resultEl.innerHTML;
+            resultEl.className = 'result-box';
+            resultEl.innerHTML = `
+                <div class="result-header">
+                    <span class="result-label-tag">✦ AI Output</span>
+                    <button class="copy-btn" onclick="copyResult()">Copy 📋</button>
+                </div>
+                <div class="result-content-inner" id="resultInner"></div>
+            `;
+            /* Typewriter reveal */
+            const inner = document.getElementById('resultInner');
+            inner.classList.add('typing');
+            const text = stripHTML(content);
+            let idx = 0;
+            const type = () => {
+                if (idx <= text.length) {
+                    inner.textContent = text.slice(0, idx++);
+                    requestAnimationFrame(type);
+                } else {
+                    inner.classList.remove('typing');
+                }
+            };
+            type();
+        }
+
+        resultEl.style.display = 'block';
+        resultEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function stripHTML(html) {
+        const d = document.createElement('div');
+        d.innerHTML = html;
+        return d.innerText;
+    }
+
+    /* ── Intercept script.js writing to #result ── */
+    const observer = new MutationObserver(wrapAndShow);
+    observer.observe(resultEl, { childList: true, subtree: true, characterData: true });
+
+    /* ── Intercept button clicks to show loader FIRST ── */
+    document.querySelectorAll('.btn[onclick]').forEach(btn => {
+        const orig = btn.getAttribute('onclick');
+        btn.setAttribute('onclick', '');
+        btn.addEventListener('click', () => {
+            showLoader();
+            /* Let loader render, then call the real function */
+            setTimeout(() => {
+                try { eval(orig); } catch(e) {}
+            }, 80);
+        });
+    });
+
+    function copyResult() {
+        const inner = document.getElementById('resultInner') || document.querySelector('.result-content-inner');
+        const text = inner ? inner.innerText : resultEl.innerText;
+        navigator.clipboard.writeText(text).then(() => {
+            const btn = document.querySelector('.copy-btn');
+            const orig = btn.textContent;
+            btn.textContent = 'Copied ✅';
+            btn.style.borderColor = 'rgba(0,229,160,0.4)';
+            btn.style.color = '#00e5a0';
+            setTimeout(() => {
+                btn.textContent = orig;
+                btn.style.borderColor = '';
+                btn.style.color = '';
+            }, 2000);
+        });
+    }
+</script>
+</body>
+</html>
